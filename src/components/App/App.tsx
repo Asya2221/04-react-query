@@ -1,7 +1,7 @@
 import styles from './App.module.css';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { Movie } from '../../types/movie';
-import { Toaster } from 'react-hot-toast';
+import { Toaster, toast } from 'react-hot-toast';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 
 import fetchMovies from '../../services/movieService';
@@ -18,14 +18,21 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState<number>(1);
 
- const { data, isError, isLoading, isSuccess } = useQuery(
-   {
-     queryKey: ['movies', query, page],
-     queryFn: () => fetchMovies(query, page),
-     enabled: !!query,
-     placeholderData: keepPreviousData,
-   }
- );
+  const { data, isError, isLoading, isSuccess } = useQuery({
+    queryKey: ['movies', query, page],
+    queryFn: () => fetchMovies(query, page),
+    enabled: !!query,
+    placeholderData: keepPreviousData,
+  });
+
+  // ✅ Додаємо useEffect для toast при відсутності фільмів
+  useEffect(() => {
+    if (isSuccess && data?.results.length === 0) {
+      toast('Фільми за вашим запитом не знайдено 😔', {
+        icon: '🔍',
+      });
+    }
+  }, [isSuccess, data]);
 
   function handleSearch(query: string) {
     setQuery(query);
@@ -39,19 +46,29 @@ export default function App() {
   function handleCloseModal() {
     setSelectedMovie(null);
   }
- 
+
   const totalPages = data?.total_pages || 0;
 
   return (
     <div className={styles.app}>
       <Toaster position="top-center" reverseOrder={false} />
       <SearchBar onSubmit={handleSearch} />
-      {isSuccess && totalPages > 1 && ( <Paginate pageCount={totalPages} onPageChange={({ selected }) => setPage(selected + 1)} forcePage={page - 1} />)}
+      {isSuccess && totalPages > 1 && (
+        <Paginate
+          pageCount={totalPages}
+          onPageChange={({ selected }) => setPage(selected + 1)}
+          forcePage={page - 1}
+        />
+      )}
       {isLoading && <Loader />}
       {!isLoading && isError && <ErrorMessage />}
       {!isLoading && !isError && data?.results.length === 0 && <NoMovieFound />}
-      {data && data.results.length > 0 && (<MovieGrid movies={data.results} onSelect={handleSelect} />)}
-      {selectedMovie && (<MovieModal movie={selectedMovie} onClose={handleCloseModal} />)}
+      {data && data.results.length > 0 && (
+        <MovieGrid movies={data.results} onSelect={handleSelect} />
+      )}
+      {selectedMovie && (
+        <MovieModal movie={selectedMovie} onClose={handleCloseModal} />
+      )}
     </div>
   );
 }
